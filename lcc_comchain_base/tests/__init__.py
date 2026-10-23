@@ -8,3 +8,4 @@ from . import test_comchain_services
 from . import test_comchain_permissions
 from . import test_comchain_recipient_services
 from . import test_backend_credentials_reconversion
+from . import test_partner_services_pending_topup
