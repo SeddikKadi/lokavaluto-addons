@@ -137,6 +137,7 @@ class ResWallet(models.Model):
                 {
                     "wallet": self.comchain_wallet_parsed,
                     "message_key": self.comchain_message_key,
+                    "label": self.label or "",
                     "active": self.status == "active",
                     "status": self.status,
                     "is_topup_allowed": self.is_topup_allowed,
