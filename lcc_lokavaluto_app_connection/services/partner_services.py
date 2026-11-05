@@ -74,16 +74,30 @@ class PartnerService(Component):
             "user": contact_info(self.env.user.partner_id),
         }
 
+    def _require_admin_currencies(self, action, currency_uris):
+        """Require an active owned wallet with this action in every currency."""
+        wallets = self.env["res.wallet"].search([
+            ("partner_id", "=", self.env.user.partner_id.id),
+            ("active", "=", True),
+            ("status", "=", "active"),
+            ("alt_currency_id.uri", "in", list(currency_uris)),
+        ])
+        allowed = {w.alt_currency_id.uri for w in wallets
+                   if action in w.get_authorized_actions()}
+        if not currency_uris or set(currency_uris) - allowed:
+            raise AccessDenied("An authorized wallet is required in each requested currency.")
+
     @restapi.method(
         [(["/credit-requests"], "GET")],
         input_param=Datamodel("partner.credit.requests.get.param"),
     )
     def credit_requests(self, partner_credit_requests_get_param):
-        ResWallet = self.env["res.wallet"]
         backend_keys = set(self.env.user.partner_id.backends()) & set(
             partner_credit_requests_get_param.backend_keys,
         )
         currency_uris = transform_backend_keys_in_currency_uris(backend_keys)
+
+        self._require_admin_currencies("validate-credit-request", currency_uris)
 
         # Retrieve all the credit requests of the requested currencies
         credit_requests = (
@@ -198,7 +212,14 @@ class PartnerService(Component):
     )
     def validate_credit_requests(self, partner_credit_requests_get_param) -> bool:
         request_ids = partner_credit_requests_get_param.ids
-        requests = self.env["credit.request"].search([("id", "in", request_ids)])
+        requests = self.env["credit.request"].sudo().browse(request_ids).exists()
+        if not request_ids or set(requests.ids) != set(request_ids):
+            raise AccessDenied("Unknown credit request.")
+        self._require_admin_currencies(
+            "validate-credit-request", requests.mapped("alt_currency_id.uri")
+        )
+        if any(cr.state != "pending" for cr in requests):
+            raise AccessDenied("Only pending credit requests can be validated.")
         requests.validate()
         return True
 
@@ -374,6 +395,11 @@ class PartnerService(Component):
             account_search_info.backend_keys,
         )
         currency_uris = transform_backend_keys_in_currency_uris(backend_keys)
+        self._require_admin_currencies("activate", currency_uris)
+        return self._pending_wallets(currency_uris, account_search_info)
+
+    def _pending_wallets(self, currency_uris, params):
+        """Group only pending wallets, without restoring their active siblings."""
         recipients = self.env["res.wallet"].search(
             [
                 ("status", "=", "to_confirm"),
@@ -381,22 +407,22 @@ class PartnerService(Component):
             ],
         )
 
-        domain = [("id", "in", recipients.mapped("partner_id.id"))]
-        offset = account_search_info.offset or 0
-        limit = account_search_info.limit or 0
-        order = account_search_info.order
-        _logger.debug(f"DOMAIN: {domain}")
         partners = self.env["res.partner"].search(
-            domain,
-            limit=limit,
-            offset=offset,
-            order=order,
+            [("id", "in", recipients.mapped("partner_id.id"))],
+            limit=params.limit or 0, offset=params.offset or 0,
+            order=params.order or "name",
         )
-        _logger.debug(f"partners: {partners}")
-        if backend_keys:  # filter out partners not having the queried backends
-            partners = partners.filtered(lambda r: r.backends() & set(backend_keys))
-
-        return self._get_formatted_recipients(partners, currency_uris)
+        rows = []
+        for partner in partners:
+            profile = partner.lcc_profile_info()
+            if not profile:
+                continue
+            wallets = recipients.filtered(lambda w: w.partner_id == partner)
+            row = profile[0]
+            row["monujo_backends"] = wallets._update_search_data(currency_uris)
+            row["wallet_labels"] = wallets._get_public_labels(currency_uris)
+            rows.append(row)
+        return {"count": len(rows), "rows": rows}
 
     @restapi.method(
         [
@@ -693,17 +719,6 @@ class PartnerService(Component):
 
         return {"count": len(rows), "rows": rows}
 
-    def _get_formatted_recipients(self, recipients, currency_uris):
-        rows = []
-        if currency_uris:
-            for partner in recipients:
-                row = partner.lcc_profile_info()[0]
-                row["monujo_backends"] = partner.lcc_backend_ids._update_search_data(
-                    currency_uris,
-                )
-                rows.append(row)
-        return {"count": len(rows), "rows": rows}
-
     def _prepare_params(self, params):
         for key in ["country", "state"]:
             if key in params:
@@ -723,6 +738,8 @@ class PartnerService(Component):
             "name": cr.partner_id.name,
             "monujo_backend": cr.wallet_id.get_wallet_data(),
             "paid": cr.state != "open",
+            "wallet_label": cr.wallet_id.label or "",
+            "wallet_uri": cr.wallet_id.uri,
         }
 
         if cr.requester_id:

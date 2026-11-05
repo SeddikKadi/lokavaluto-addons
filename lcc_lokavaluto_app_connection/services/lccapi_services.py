@@ -48,3 +48,7 @@ class LccApiService(Component):
                 backend configured).
         """
         raise MissingError("No backend configured to identify caller currency")
+
+    def _get_caller_wallet(self):
+        """Return the wallet authenticated by the backend's LCC API hook."""
+        raise MissingError("No backend configured to identify caller wallet")

@@ -1,3 +1,4 @@
+from odoo.exceptions import AccessDenied
 from odoo.addons.component.tests.common import TransactionComponentCase
 from ..datamodel.partner_info import (
     PartnerCreditRequestsGetParam,
@@ -122,13 +123,8 @@ class TestPartnerServiceCreditRequests(TransactionComponentCase):
         with collection.work_on("res.wallet") as work:
             # Notice : I did not understand which model I should put in work_on() argument
             service = work.component(usage="partner")
-            result = service.credit_requests(
-                partner_credit_requests_get_param=sender_credit_request_get_params
-            )
-
-            self.assertEqual(len(result), 2)
-            self.assertEqual(result[0]["amount"], 56.00)
-            self.assertTrue(result[0]["paid"])
+            with self.assertRaises(AccessDenied):
+                service.credit_requests(sender_credit_request_get_params)
 
     # def test_pending_topup(self):
     #     collection = (
@@ -173,9 +169,6 @@ class TestPartnerServiceCreditRequests(TransactionComponentCase):
         with collection.work_on("res.wallet") as work:
             # Notice : I did not understand which model I should put in work_on() argument
             service = work.component(usage="partner")
-            result = service.validate_credit_requests(
-                validate_credit_request_get_params
-            )
-
-            self.assertTrue(result)
-            self.assertEqual(self.credit_request_F.state, "done")
+            with self.assertRaises(AccessDenied):
+                service.validate_credit_requests(validate_credit_request_get_params)
+            self.assertEqual(self.credit_request_F.state, "pending")

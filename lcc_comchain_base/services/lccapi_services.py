@@ -43,3 +43,6 @@ class LccApiService(Component):
     def _get_caller_currency(self):
         """Return the currency from the comchain caller wallet."""
         return self.env.comchain_caller_wallet.alt_currency_id
+
+    def _get_caller_wallet(self):
+        return self.env.comchain_caller_wallet
