@@ -102,30 +102,10 @@ class PaymentService(Component):
         :rtype: list
         """
         PaymentRequest = self.env["payment.request"]
-        Wallet = self.env["res.wallet"]
-
-        # Workaround to transform backend keys into URIs
-        currency_uri = transform_backend_keys_in_currency_uris(
-            [list_payment_requests_params.currency_uri]
-        )[0]
-
-        currency_id = self.env["res.alt.currency"].search([("uri", "=", currency_uri)])
-        if not currency_id:
-            raise ValidationError("Currency not found")
-        if len(currency_id) > 1:
-            raise ValidationError("Multiple currencies found for the given URI")
-        wallet_uri = transform_wallet_backend_keys_in_wallet_uris(
-            [list_payment_requests_params.wallet_uri],
-            currency_id.ident,
-        )[0]
-        # End workaround
-
-        wallet_id = Wallet.search([("uri", "=", wallet_uri)])
-
-        if not wallet_id:
-            raise ValidationError("Wallet not found")
-        if len(wallet_id) > 1:
-            raise ValidationError("Multiple wallets found for the given URI")
+        wallet_id = self._get_owned_wallet(
+            list_payment_requests_params.wallet_uri,
+            list_payment_requests_params.currency_uri,
+        )
 
         domain = [
             "|",

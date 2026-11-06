@@ -108,30 +108,7 @@ class PaymentRecurrentContractService(Component):
         :rtype: list
         """
         PaymentRequestRecurrentContract = self.env["payment.request.recurrent.contract"]
-        Wallet = self.env["res.wallet"]
-
-        # Workaround to transform backend keys into URIs
-        currency_uri = transform_backend_keys_in_currency_uris(
-            [params.currency_uri]
-        )[0]
-
-        currency_id = self.env["res.alt.currency"].search([("uri", "=", currency_uri)])
-        if not currency_id:
-            raise ValidationError("Currency not found")
-        if len(currency_id) > 1:
-            raise ValidationError("Multiple currencies found for the given URI")
-        wallet_uri = transform_wallet_backend_keys_in_wallet_uris(
-            [params.wallet_uri],
-            currency_id.ident,
-        )[0]
-        # End workaround
-
-        wallet_id = Wallet.search([("uri", "=", wallet_uri)])
-
-        if not wallet_id:
-            raise ValidationError("Wallet not found")
-        if len(wallet_id) > 1:
-            raise ValidationError("Multiple wallets found for the given URI")
+        wallet_id = self._get_owned_wallet(params.wallet_uri, params.currency_uri)
 
         domain = [("creator_wallet_id", "=", wallet_id.id)]
         if params.state:
@@ -184,30 +161,7 @@ class PaymentRecurrentContractService(Component):
         :rtype: bool
         """
         PaymentRequestRecurrentContract = self.env["payment.request.recurrent.contract"]
-        Wallet = self.env["res.wallet"]
-
-        # Workaround to transform backend keys into URIs
-        currency_uri = transform_backend_keys_in_currency_uris(
-            [params.currency_uri]
-        )[0]
-
-        currency_id = self.env["res.alt.currency"].search([("uri", "=", currency_uri)])
-        if not currency_id:
-            raise ValidationError("Currency not found")
-        if len(currency_id) > 1:
-            raise ValidationError("Multiple currencies found for the given URI")
-        wallet_uri = transform_wallet_backend_keys_in_wallet_uris(
-            [params.wallet_uri],
-            currency_id.ident,
-        )[0]
-        # End workaround
-
-        wallet_id = Wallet.search([("uri", "=", wallet_uri)])
-
-        if not wallet_id:
-            raise ValidationError("Wallet not found")
-        if len(wallet_id) > 1:
-            raise ValidationError("Multiple wallets found for the given URI")
+        wallet_id = self._get_owned_wallet(params.wallet_uri, params.currency_uri)
 
         payment_request_recurrent_contracts = PaymentRequestRecurrentContract.sudo().search(
             [

@@ -11,3 +11,5 @@ from . import test_backend_credentials_reconversion
 from . import test_partner_services_pending_topup
 
 from . import test_admin_wallets
+
+from . import test_payment_request_authorization
