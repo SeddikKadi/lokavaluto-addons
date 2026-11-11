@@ -16,3 +16,4 @@ from . import test_payment_request_services
 from . import test_payment_request_recurrent_contract
 from . import test_payment_request_recurrent_contract_services
 from . import test_payment_request_target_authorization
+from . import test_technical_wallets
