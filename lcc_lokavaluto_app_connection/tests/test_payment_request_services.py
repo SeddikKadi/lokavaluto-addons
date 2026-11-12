@@ -6,9 +6,10 @@ from ..datamodel.payment_request_info import (
 from odoo.addons.component.tests.common import TransactionComponentCase
 from odoo.exceptions import AccessDenied, ValidationError
 from ..tools import transform_wallet_uris_in_wallet_backend_keys
+from .payment_request_common import PaymentRequestServiceTestMixin
 
 
-class TestResWallet(TransactionComponentCase):
+class TestResWallet(PaymentRequestServiceTestMixin, TransactionComponentCase):
     def setUp(self):
         super().setUp()
 
@@ -50,7 +51,8 @@ class TestResWallet(TransactionComponentCase):
                 "name": f"foo:{ident}",
                 "alt_currency_id": currency.id,
                 "partner_id": partner.id,
-                "ident": ident
+                "ident": ident,
+                "status": "active",
             }
         )
 
@@ -89,7 +91,7 @@ class TestResWallet(TransactionComponentCase):
 
         # Use service to create payment request
         # The creator is the receiver of the payment request
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = CreatePaymentRequestParam(
                 currency_uri=currency.uri,
@@ -126,7 +128,7 @@ class TestResWallet(TransactionComponentCase):
 
         # Use service to create payment request
         # The creator is the receiver of the payment request
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = CreatePaymentRequestParam(
                 currency_uri=currency.uri,
@@ -161,7 +163,7 @@ class TestResWallet(TransactionComponentCase):
         # No payment.request.allowed.rule created → default is False
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = CreatePaymentRequestParam(
                 currency_uri=currency.uri,
@@ -189,7 +191,7 @@ class TestResWallet(TransactionComponentCase):
         wallet_2 = self._create_res_partner_backend(partner, currency, ident="67890")
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = CreatePaymentRequestParam(
                 currency_uri=currency.uri,
@@ -243,7 +245,7 @@ class TestResWallet(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Use service to list payment requests for wallet_1
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = ListPaymentRequestsParams(
                 currency_uri=currency.uri,
@@ -321,7 +323,7 @@ class TestResWallet(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Use service to list payment requests for wallet_1
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = ListPaymentRequestsParams(
                 currency_uri=currency.uri,
@@ -384,7 +386,7 @@ class TestResWallet(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Use service to update the payment request
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,
@@ -426,7 +428,7 @@ class TestResWallet(TransactionComponentCase):
         )
         collection = self.Services.with_user(user_1).browse(1)
         # Use service to update the payment request by the sender wallet
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,
@@ -469,7 +471,7 @@ class TestResWallet(TransactionComponentCase):
         )
         collection = self.Services.with_user(user_1).browse(1)
         # Use service to update the payment request by the sender wallet
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,
@@ -512,7 +514,7 @@ class TestResWallet(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Use service to update the payment request
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,
@@ -556,7 +558,7 @@ class TestResWallet(TransactionComponentCase):
         )
         collection = self.Services.with_user(user_2).browse(1)
         # Use service to update the payment request by the sender wallet
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,
@@ -600,7 +602,7 @@ class TestResWallet(TransactionComponentCase):
 
         collection = self.Services.with_user(user_2).browse(1)
         # Use service to update the payment request by the sender wallet
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,
@@ -645,7 +647,7 @@ class TestResWallet(TransactionComponentCase):
 
         collection = self.Services.with_user(user_1).browse(1)
         # Use service to update the payment request by the sender wallet
-        with collection.work_on("payment.request") as work:
+        with self._work_on(collection, "payment.request") as work:
             service = work.component(usage="payment_request")
             params = UpdatePaymentRequestParams(
                 currency_uri=currency.uri,

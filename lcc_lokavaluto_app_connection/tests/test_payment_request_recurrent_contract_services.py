@@ -9,9 +9,10 @@ from ..datamodel.payment_request_recurrent_contract_info import (
     DeletePaymentRequestRecurrentContractsParams,
 )
 from ..tools import transform_wallet_uris_in_wallet_backend_keys
+from .payment_request_common import PaymentRequestServiceTestMixin
 
 
-class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
+class TestPaymentRequestRecurrentContractServices(PaymentRequestServiceTestMixin, TransactionComponentCase):
     def setUp(self):
         super().setUp()
 
@@ -54,6 +55,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
                 "alt_currency_id": currency.id,
                 "partner_id": partner.id,
                 "ident": ident,
+                "status": "active",
             }
         )
 
@@ -113,7 +115,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         end_date = date.today() + timedelta(days=365)
 
         # Use service to create recurrent contract
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri=currency.uri,
@@ -161,7 +163,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         start_date = date.today()
 
         # Use service to create multiple recurrent contracts
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri=currency.uri,
@@ -212,7 +214,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         start_date = date.today()
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri="invalid:currency",
@@ -245,7 +247,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         start_date = date.today()
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri=currency.uri,
@@ -268,6 +270,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
     def test_create_recurrent_contract_service_invalid_sender_wallet(self):
         """Test creating a recurrent contract with invalid sender wallet fails"""
         # Create data
+        self._create_payment_request_allowed_rule()
         company = self._create_company()
         currency = self._create_alt_currency()
         partner = self._create_res_partner()
@@ -277,7 +280,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         start_date = date.today()
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri=currency.uri,
@@ -308,7 +311,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
         start_date = date.today()
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri=currency.uri,
@@ -339,7 +342,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
         start_date = date.today()
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = CreatePaymentRequestRecurrentContractsParam(
                 currency_uri=currency.uri,
@@ -410,7 +413,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Use service to list recurrent contracts for wallet_1
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = ListPaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -464,7 +467,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Use service to list only open contracts
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = ListPaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -486,7 +489,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         user = self._create_res_user(partner=partner, company=company)
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = ListPaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -524,7 +527,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = ListPaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -583,7 +586,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = DeletePaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -628,7 +631,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = DeletePaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -668,7 +671,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         collection = self.Services.with_user(user).browse(1)
 
         # Try to delete with wallet_1 (should fail)
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = DeletePaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -695,7 +698,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
 
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = DeletePaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
@@ -718,7 +721,7 @@ class TestPaymentRequestRecurrentContractServices(TransactionComponentCase):
         user = self._create_res_user(partner=partner, company=company)
         collection = self.Services.with_user(user).browse(1)
 
-        with collection.work_on("payment.request.recurrent.contract") as work:
+        with self._work_on(collection, "payment.request.recurrent.contract") as work:
             service = work.component(usage="payment_request_recurrent_contract")
             params = DeletePaymentRequestRecurrentContractsParams(
                 currency_uri=currency.uri,
