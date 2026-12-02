@@ -51,3 +51,9 @@ class CreditRequestValidation(Datamodel):
 
     ids = fields.List(fields.Integer(), required=True)
     transaction_hash = fields.String(required=True, allow_none=False)
+
+
+class CreditRequestRetry(Datamodel):
+    _name = "credit.request.retry"
+
+    ids = fields.List(fields.Integer(), required=True)

@@ -39,3 +39,48 @@ class CreditRequestService(Component):
             raise AccessDenied("Unknown credit request.")
         requests._validate_from_wallet(issuer, params.transaction_hash)
         return True
+
+    @lcc_api([(["/in-error"], "GET")], require_actions="validate-credit-request")
+    @features("credit-request/0")
+    def in_error(self):
+        """List the paid top-ups whose credit failed in the caller's currency.
+
+        Each row also gives the reason of the failure and whether ``retry``
+        accepts the request.
+        """
+        issuer = self._get_caller_wallet()
+        requests = self.env["credit.request"].sudo().search([
+            ("alt_currency_id", "=", issuer.alt_currency_id.id),
+            ("state", "=", "error"),
+        ], order="create_date desc")
+        partner_service = self.work.component(usage="partner")
+        return [
+            {
+                **partner_service._get_credit_request_data(cr),
+                "error_message": cr.error_message or "",
+                "retry_allowed": not cr._get_retry_refusal(),
+            }
+            for cr in requests
+        ]
+
+    @lcc_api(
+        [(["/retry"], "POST")], require_actions="validate-credit-request",
+        input_param=Datamodel("credit.request.retry"),
+    )
+    @features("credit-request/0")
+    def retry(self, params):
+        """Retry top-ups in error of the caller's currency.
+
+        Nothing is ever sent twice: see ``retry_from_error``. A retried
+        request is pending again, which credits it at once when its currency
+        has automatic top-up. One whose transaction was already sent is only
+        checked again: it is done when valid, and stays in error otherwise.
+        """
+        issuer = self._get_caller_wallet()
+        requests = self.env["credit.request"].sudo().browse(params.ids).exists()
+        if not params.ids or set(requests.ids) != set(params.ids):
+            raise AccessDenied("Unknown credit request.")
+        if any(cr.alt_currency_id != issuer.alt_currency_id for cr in requests):
+            raise AccessDenied("Credit request and caller currencies must match.")
+        requests.retry_from_error()
+        return True
