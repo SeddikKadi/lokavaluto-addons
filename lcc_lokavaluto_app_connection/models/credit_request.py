@@ -287,3 +287,29 @@ class CreditRequest(models.Model):
         for request in self:
             if request.state == "error":
                 request.write({"state": "pending"})
+
+    def _get_retry_refusal(self):
+        """Return why this request cannot be retried, or False when it can.
+
+        Retrying is only safe when the failed attempt sent nothing to the
+        financial backend: a second transaction would credit the wallet
+        twice. Financial backend add-ons refine this for their own failures.
+        """
+        self.ensure_one()
+        if self.state != "error":
+            return "Only credit requests in error can be retried."
+        if self.transaction_data:
+            return "A transaction was already sent for this credit request."
+        return False
+
+    def retry_from_error(self) -> None:
+        """Put back in the top-up process the requests in error that can be retried.
+
+        Such a request becomes pending again: it is credited at once when its
+        currency has automatic top-up, and waits for an approval otherwise.
+        """
+        for request in self:
+            reason = request._get_retry_refusal()
+            if reason:
+                raise UserError(reason)
+        self.try_again()
