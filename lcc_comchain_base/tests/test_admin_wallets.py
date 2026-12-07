@@ -98,9 +98,16 @@ class TestAdminWallets(ComchainTestCase):
             self._call("credit-request", "validate", SimpleNamespace(
                 ids=[self.credit.id], transaction_hash="0x123"))
 
-    def _fail_credit(self, error_message="No Odoo wallet."):
+    def _fail_credit(self, error_message="No Odoo wallet.", transaction_data=False):
         """Leave the credit request as a failed automatic credit does."""
-        self.credit.write({"state": "error", "error_message": error_message})
+        self.credit.write({
+            "state": "error", "error_message": error_message,
+            "transaction_data": transaction_data,
+        })
+
+    def _retry(self, *ids, caller=None):
+        return self._call("credit-request", "retry", SimpleNamespace(
+            ids=list(ids or [self.credit.id])), caller=caller)
 
     def _in_error(self):
         return self._call("credit-request", "in_error")
@@ -111,8 +118,9 @@ class TestAdminWallets(ComchainTestCase):
         self.assertEqual(self._call("credit-request", "pending"), [])
         rows = self._in_error()
         self.assertEqual(
-            [(row["credit_id"], row["state"], row["error_message"]) for row in rows],
-            [(self.credit.id, "error", "No Odoo wallet.")],
+            [(row["credit_id"], row["state"], row["error_message"], row["retry_allowed"])
+             for row in rows],
+            [(self.credit.id, "error", "No Odoo wallet.", True)],
         )
 
     def test_in_error_refuses_other_currencies_and_callers(self):
@@ -125,6 +133,64 @@ class TestAdminWallets(ComchainTestCase):
         personal = SimpleNamespace(user=self.admin.user, user_uri=self._user_uri("0xaa"))
         with self.assertRaises(AccessDenied):
             self._call("credit-request", "in_error", caller=personal)
+
+    def test_retry_puts_a_failed_credit_back_to_pending(self):
+        self._fail_credit()
+        self.assertTrue(self._retry())
+        self.assertEqual(self.credit.state, "pending")
+        self.assertEqual(self._in_error(), [])
+        pending = self._call("credit-request", "pending")
+        self.assertEqual([row["credit_id"] for row in pending], [self.credit.id])
+
+    def test_retry_accepts_a_transfer_refused_by_the_node(self):
+        self._fail_credit(
+            "Failed transfer on behalf transaction: API Call failed with message: "
+            "insufficient funds for gas * price + value")
+        self.assertTrue(self._in_error()[0]["retry_allowed"])
+        self.assertTrue(self._retry())
+        self.assertEqual(self.credit.state, "pending")
+
+    def test_retry_refuses_a_transfer_that_may_have_been_sent(self):
+        self._fail_credit("Failed transfer on behalf transaction: timed out")
+        self.assertFalse(self._in_error()[0]["retry_allowed"])
+        with self.assertRaises(UserError):
+            self._retry()
+        self.assertEqual(self.credit.state, "error")
+
+    def test_retry_checks_a_sent_transaction_and_never_sends_another(self):
+        check = ("odoo.addons.lcc_comchain_base.models.credit_request"
+                 ".check_transaction_content")
+        self._fail_credit("Max retry reached to get transaction info (10 retries)",
+                          transaction_data="0x" + "a" * 64)
+        self.assertTrue(self._in_error()[0]["retry_allowed"])
+        with patch(check, return_value="Still not found"):
+            self.assertTrue(self._retry())
+        # Never pending again: nothing can send a second transaction.
+        self.assertEqual(self.credit.state, "error")
+        self.assertEqual([row["credit_id"] for row in self._in_error()], [self.credit.id])
+        with patch(check, return_value=False) as checked:
+            self.assertTrue(self._retry())
+        checked.assert_called_once_with("0x" + "a" * 64, 12)
+        self.assertEqual(self.credit.state, "done")
+
+    def test_retry_refuses_other_states_currencies_and_callers(self):
+        with self.assertRaises(UserError):
+            self._retry()
+        self.assertEqual(self.credit.state, "pending")
+        self._fail_credit()
+        other = self.comchain_currency.copy({"ident": "other", "name": "Other"})
+        wallet = self._make_comchain_wallet(self.beneficiary.user, addr="0xc", alt_currency_id=other.id)
+        foreign = self.env["credit.request"].create({
+            "wallet_id": wallet.id, "amount": 5, "state": "error", "no_order": True})
+        with self.assertRaises(AccessDenied):
+            self._retry(foreign.id)
+        with self.assertRaises(AccessDenied):
+            self._retry(self.credit.id, 99999999)
+        personal = SimpleNamespace(user=self.admin.user, user_uri=self._user_uri("0xaa"))
+        with self.assertRaises(AccessDenied):
+            self._retry(caller=personal)
+        self.assertEqual(self.credit.state, "error")
+        self.assertEqual(foreign.state, "error")
 
     def test_discard_targets_pending_wallet_only(self):
         self._call("wallet", "discard", self.pending_wallet.ident)
