@@ -1,0 +1,14 @@
+[Unit]
+Description=Keep local Odoo 16 and Monujo URLs aligned with Docker
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/odoo16-url-sync.env
+ExecStart=/usr/bin/python3 -u %h/.local/share/odoo16-url-sync/sync.py
+Restart=always
+RestartSec=5
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target
